@@ -1,0 +1,509 @@
+openapi: 3.0.0
+info:
+  title: Pet Store API
+  description: A sample Pet Store API to demonstrate test automation agent
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@petstore.com
+
+servers:
+  - url: https://api.petstore.example.com/v1
+    description: Production server
+  - url: https://staging-api.petstore.example.com/v1
+    description: Staging server
+
+tags:
+  - name: owners
+    description: Pet owner operations
+  - name: pets
+    description: Pet operations
+
+paths:
+  /owners:
+    get:
+      summary: List all owners
+      description: Retrieve a list of all pet owners
+      operationId: listOwners
+      tags:
+        - owners
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of owners to return
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          description: Number of owners to skip
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Owner'
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+    post:
+      summary: Create a new owner
+      description: Create a new pet owner
+      operationId: createOwner
+      tags:
+        - owners
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerInput'
+      responses:
+        '201':
+          description: Owner created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+        '400':
+          description: Bad request - validation error
+        '401':
+          description: Unauthorized
+        '422':
+          description: Unprocessable entity
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+  /owners/{ownerId}:
+    get:
+      summary: Get owner by ID
+      description: Retrieve a specific owner by their ID
+      operationId: getOwnerById
+      tags:
+        - owners
+      parameters:
+        - name: ownerId
+          in: path
+          description: Owner ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Owner not found
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+    put:
+      summary: Update owner
+      description: Update an existing owner
+      operationId: updateOwner
+      tags:
+        - owners
+      parameters:
+        - name: ownerId
+          in: path
+          description: Owner ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerInput'
+      responses:
+        '200':
+          description: Owner updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Owner'
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '404':
+          description: Owner not found
+        '422':
+          description: Unprocessable entity
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+    delete:
+      summary: Delete owner
+      description: Delete an owner
+      operationId: deleteOwner
+      tags:
+        - owners
+      parameters:
+        - name: ownerId
+          in: path
+          description: Owner ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Owner deleted successfully
+        '401':
+          description: Unauthorized
+        '404':
+          description: Owner not found
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+  /pets:
+    get:
+      summary: List all pets
+      description: Retrieve a list of all pets
+      operationId: listPets
+      tags:
+        - pets
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of pets to return
+          required: false
+          schema:
+            type: integer
+            default: 20
+        - name: ownerId
+          in: query
+          description: Filter pets by owner ID
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+    post:
+      summary: Create a new pet
+      description: Create a new pet (requires existing owner)
+      operationId: createPet
+      tags:
+        - pets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PetInput'
+      responses:
+        '201':
+          description: Pet created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '422':
+          description: Unprocessable entity
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+  /pets/{petId}:
+    get:
+      summary: Get pet by ID
+      description: Retrieve a specific pet by ID
+      operationId: getPetById
+      tags:
+        - pets
+      parameters:
+        - name: petId
+          in: path
+          description: Pet ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Pet not found
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+    put:
+      summary: Update pet
+      description: Update an existing pet
+      operationId: updatePet
+      tags:
+        - pets
+      parameters:
+        - name: petId
+          in: path
+          description: Pet ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PetInput'
+      responses:
+        '200':
+          description: Pet updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Bad request
+        '401':
+          description: Unauthorized
+        '404':
+          description: Pet not found
+        '422':
+          description: Unprocessable entity
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+    delete:
+      summary: Delete pet
+      description: Delete a pet
+      operationId: deletePet
+      tags:
+        - pets
+      parameters:
+        - name: petId
+          in: path
+          description: Pet ID
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Pet deleted successfully
+        '401':
+          description: Unauthorized
+        '404':
+          description: Pet not found
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Owner:
+      type: object
+      required:
+        - id
+        - name
+        - email
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the owner
+        name:
+          type: string
+          description: Owner's full name
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          description: Owner's email address
+        phone:
+          type: string
+          description: Owner's phone number
+        address:
+          type: string
+          description: Owner's address
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the owner was created
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the owner was last updated
+
+    OwnerInput:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          description: Owner's full name
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          description: Owner's email address
+        phone:
+          type: string
+          description: Owner's phone number
+        address:
+          type: string
+          description: Owner's address
+
+    Pet:
+      type: object
+      required:
+        - id
+        - name
+        - ownerId
+        - species
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the pet
+        name:
+          type: string
+          description: Pet's name
+          minLength: 1
+          maxLength: 50
+        ownerId:
+          type: string
+          format: uuid
+          description: ID of the pet's owner
+        species:
+          type: string
+          description: Species of the pet
+          enum:
+            - dog
+            - cat
+            - bird
+            - rabbit
+            - other
+        breed:
+          type: string
+          description: Breed of the pet
+        age:
+          type: integer
+          description: Age of the pet in years
+          minimum: 0
+          maximum: 50
+        color:
+          type: string
+          description: Color/markings of the pet
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the pet was created
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the pet was last updated
+
+    PetInput:
+      type: object
+      required:
+        - name
+        - ownerId
+        - species
+      properties:
+        name:
+          type: string
+          description: Pet's name
+          minLength: 1
+          maxLength: 50
+        ownerId:
+          type: string
+          format: uuid
+          description: ID of the pet's owner
+        species:
+          type: string
+          description: Species of the pet
+          enum:
+            - dog
+            - cat
+            - bird
+            - rabbit
+            - other
+        breed:
+          type: string
+          description: Breed of the pet
+        age:
+          type: integer
+          description: Age of the pet in years
+          minimum: 0
+          maximum: 50
+        color:
+          type: string
+          description: Color/markings of the pet

@@ -1,0 +1,425 @@
+"""Enhanced pytest configuration and fixtures for API tests.
+
+This module provides comprehensive fixtures for:
+- API client with retry and logging
+- Authentication and authorization
+- Test data management
+- Resource cleanup
+- Environment configuration
+"""
+
+import pytest
+import os
+from pathlib import Path
+from typing import Dict, Any, List
+from dotenv import load_dotenv
+from utils.api_client import APIClient
+from utils.test_helpers import wait_for_condition
+import yaml
+
+# Load environment variables
+load_dotenv()
+
+# ============================================================================
+# Environment Configuration
+# ============================================================================
+
+def get_config_path() -> Path:
+    """Get configuration file path based on environment."""
+    env = os.getenv('TEST_ENV', 'dev')
+    # __file__ = generated/testscripts/conftest.py → .parent.parent.parent = project root
+    config_path = Path(__file__).parent.parent.parent / 'configs' / f'config.{env}.yaml'
+    
+    if not config_path.exists():
+        raise FileNotFoundError(f"Config file not found: {config_path}")
+    
+    return config_path
+
+
+@pytest.fixture(scope="session")
+def config() -> Dict[str, Any]:
+    """Load test configuration from environment-specific YAML."""
+    config_path = get_config_path()
+    
+    with open(config_path, 'r') as f:
+        config_data = yaml.safe_load(f)
+    
+    # Support both flat and nested (api: block) config structures.
+    # Flatten api sub-keys to the top level so fixtures can use them directly.
+    api_block = config_data.get('api', {})
+    for key, val in api_block.items():
+        config_data.setdefault(key, val)
+
+    # Validate required fields (available at top level after flattening)
+    required = ['base_url', 'timeout']
+    for field in required:
+        if field not in config_data:
+            raise ValueError(f"Missing required config field: {field}")
+    
+    return config_data
+
+
+@pytest.fixture(scope="session")
+def base_url(config) -> str:
+    """Get base URL from configuration."""
+    return config['base_url']
+
+
+@pytest.fixture(scope="session")
+def timeout(config) -> int:
+    """Get timeout from configuration."""
+    return config.get('timeout', 30)
+
+
+# ============================================================================
+# API Client Fixtures
+# ============================================================================
+
+@pytest.fixture(scope="session")
+def api_client_session(base_url, timeout, config) -> APIClient:
+    """
+    Session-scoped API client.
+    
+    Reuses same client for all tests in session.
+    Good for read-only operations.
+    """
+    auth_token = os.getenv('API_TOKEN') or os.getenv('AUTH_TOKEN')
+    headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
+    
+    client = APIClient(
+        base_url=base_url,
+        headers=headers,
+        timeout=timeout,
+        verify_ssl=config.get('verify_ssl', True),
+    )
+    
+    yield client
+    
+    client.session.close()
+
+
+@pytest.fixture(scope="function")
+def api_client(base_url, timeout, config) -> APIClient:
+    """
+    Function-scoped API client.
+    
+    Creates new client for each test.
+    Use for tests that modify state.
+    """
+    auth_token = os.getenv('API_TOKEN') or os.getenv('AUTH_TOKEN')
+    headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
+    
+    client = APIClient(
+        base_url=base_url,
+        headers=headers,
+        timeout=timeout,
+        verify_ssl=config.get('verify_ssl', True),
+    )
+    
+    yield client
+    
+    client.session.close()
+
+
+# ============================================================================
+# Authentication Fixtures
+# ============================================================================
+
+@pytest.fixture(scope="session")
+def auth_token() -> str:
+    """Get authentication token from environment."""
+    token = os.getenv('API_TOKEN') or os.getenv('AUTH_TOKEN')
+    
+    if not token:
+        pytest.skip("No authentication token provided")
+    
+    return token
+
+
+@pytest.fixture
+def auth_headers(auth_token) -> Dict[str, str]:
+    """Get authentication headers."""
+    return {
+        'Authorization': f'Bearer {auth_token}'
+    }
+
+
+@pytest.fixture
+def admin_auth_headers() -> Dict[str, str]:
+    """Get admin authentication headers."""
+    admin_token = os.getenv('ADMIN_TOKEN')
+    
+    if not admin_token:
+        pytest.skip("No admin token provided")
+    
+    return {
+        'Authorization': f'Bearer {admin_token}'
+    }
+
+
+# ============================================================================
+# Resource Cleanup Fixtures
+# ============================================================================
+
+@pytest.fixture
+def cleanup_resources(api_client):
+    """
+    Track and cleanup created resources after test.
+    
+    Usage:
+        def test_create_user(api_client, cleanup_resources):
+            response = api_client.post('/users', json={...})
+            user_id = response.json()['id']
+            cleanup_resources.add('user', user_id, f'/users/{user_id}')
+            # User will be deleted after test
+    """
+    resources = []
+    
+    class ResourceTracker:
+        def add(self, resource_type: str, resource_id: str, delete_endpoint: str):
+            """Track resource for cleanup."""
+            resources.append({
+                'type': resource_type,
+                'id': resource_id,
+                'endpoint': delete_endpoint
+            })
+        
+        def skip_cleanup(self, resource_id: str):
+            """Skip cleanup for specific resource."""
+            global resources
+            resources = [r for r in resources if r['id'] != resource_id]
+    
+    tracker = ResourceTracker()
+    yield tracker
+    
+    # Cleanup in reverse order (child before parent)
+    for resource in reversed(resources):
+        try:
+            response = api_client.delete(resource['endpoint'])
+            if response.status_code not in [200, 204, 404]:
+                print(f"Warning: Failed to cleanup {resource['type']} {resource['id']}: {response.status_code}")
+        except Exception as e:
+            print(f"Warning: Error cleaning up {resource['type']} {resource['id']}: {e}")
+
+
+@pytest.fixture
+def auto_cleanup(api_client):
+    """
+    Automatically cleanup resources created during test.
+    
+    Tracks all POST requests and deletes created resources.
+    """
+    created_resources = []
+    original_post = api_client.post
+    
+    def tracked_post(endpoint: str, **kwargs):
+        response = original_post(endpoint, **kwargs)
+        
+        # Track successful creations
+        if response.status_code in [200, 201]:
+            try:
+                data = response.json()
+                if 'id' in data:
+                    # Assume DELETE endpoint follows REST pattern
+                    delete_endpoint = f"{endpoint.rstrip('/')}/{data['id']}"
+                    created_resources.append(delete_endpoint)
+            except Exception:
+                pass
+        
+        return response
+    
+    # Monkey patch POST method
+    api_client.post = tracked_post
+    
+    yield
+    
+    # Restore original method
+    api_client.post = original_post
+    
+    # Cleanup
+    for endpoint in reversed(created_resources):
+        try:
+            api_client.delete(endpoint)
+        except Exception as e:
+            print(f"Warning: Failed to auto-cleanup {endpoint}: {e}")
+
+
+# ============================================================================
+# Test Data Fixtures
+# ============================================================================
+
+@pytest.fixture
+def test_data_dir() -> Path:
+    """Get test data directory."""
+    return Path(__file__).parent / 'test_data'
+
+
+@pytest.fixture
+def load_test_data(test_data_dir):
+    """
+    Load test data from JSON/YAML files.
+    
+    Usage:
+        def test_something(load_test_data):
+            user_data = load_test_data('users.json')
+    """
+    def _load(filename: str) -> Any:
+        file_path = test_data_dir / filename
+        
+        if not file_path.exists():
+            raise FileNotFoundError(f"Test data file not found: {file_path}")
+        
+        if filename.endswith('.json'):
+            import json
+            with open(file_path, 'r') as f:
+                return json.load(f)
+        elif filename.endswith(('.yaml', '.yml')):
+            with open(file_path, 'r') as f:
+                return yaml.safe_load(f)
+        else:
+            raise ValueError(f"Unsupported file format: {filename}")
+    
+    return _load
+
+
+# ============================================================================
+# Fixture Factories
+# ============================================================================
+
+@pytest.fixture
+def create_user_factory(api_client, cleanup_resources):
+    """
+    Factory to create users with automatic cleanup.
+    
+    Usage:
+        def test_users(create_user_factory):
+            user1 = create_user_factory(name="Alice")
+            user2 = create_user_factory(name="Bob")
+            # Both users auto-deleted after test
+    """
+    def _create(**overrides):
+        default_data = {
+            "name": "Test User",
+            "email": f"test{int(time.time())}@example.com"
+        }
+        default_data.update(overrides)
+        
+        response = api_client.post('/users', json=default_data)
+        assert response.status_code == 201
+        
+        user = response.json()
+        cleanup_resources.add('user', user['id'], f"/users/{user['id']}")
+        
+        return user
+    
+    return _create
+
+
+@pytest.fixture
+def create_resource_factory(api_client, cleanup_resources):
+    """
+    Generic factory to create any resource.
+    
+    Usage:
+        def test_pets(create_resource_factory):
+            pet = create_resource_factory('pets', name="Fluffy")
+    """
+    def _create(resource_type: str, **data):
+        endpoint = f"/{resource_type}"
+        
+        response = api_client.post(endpoint, json=data)
+        assert response.status_code in [200, 201]
+        
+        resource = response.json()
+        resource_id = resource.get('id')
+        
+        if resource_id:
+            cleanup_resources.add(
+                resource_type.rstrip('s'),
+                resource_id,
+                f"{endpoint}/{resource_id}"
+            )
+        
+        return resource
+    
+    return _create
+
+
+# ============================================================================
+# Session Management
+# ============================================================================
+
+@pytest.fixture(scope="session")
+def session_data() -> Dict[str, Any]:
+    """
+    Session-level data storage.
+    
+    Share data across tests in same session.
+    """
+    return {}
+
+
+# ============================================================================
+# Hooks for pytest-bdd
+# ============================================================================
+
+def pytest_bdd_step_error(request, feature, scenario, step, step_func, step_func_args, exception):
+    """Handle BDD step errors with detailed logging."""
+    print(f"\n{'='*80}")
+    print(f"Step failed: {step.keyword} {step.name}")
+    print(f"Feature: {feature.name}")
+    print(f"Scenario: {scenario.name}")
+    print(f"Error: {exception}")
+    print(f"{'='*80}\n")
+
+
+# ============================================================================
+# pytest Hooks
+# ============================================================================
+
+def pytest_configure(config):
+    """Configure pytest with custom markers."""
+    config.addinivalue_line("markers", "integration: Integration tests requiring live API")
+    config.addinivalue_line("markers", "unit: Unit tests with mocked dependencies")
+    config.addinivalue_line("markers", "slow: Tests that take more than 5 seconds")
+    config.addinivalue_line("markers", "security: Security-focused tests")
+    config.addinivalue_line("markers", "performance: Performance/load tests")
+
+
+def pytest_collection_modifyitems(config, items):
+    """Modify test collection."""
+    # Skip integration tests if NO_INTEGRATION env var is set
+    if os.getenv('NO_INTEGRATION'):
+        skip_integration = pytest.mark.skip(reason="Integration tests disabled")
+        for item in items:
+            if "integration" in item.keywords:
+                item.add_marker(skip_integration)
+
+
+# ============================================================================
+# Performance Fixtures
+# ============================================================================
+
+@pytest.fixture
+def performance_timer():
+    """
+    Measure test execution time.
+    
+    Usage:
+        def test_fast_endpoint(api_client, performance_timer):
+            with performance_timer(max_time_ms=1000):
+                response = api_client.get('/health')
+    """
+    import time
+    from contextlib import contextmanager
+    
+    @contextmanager
+    def timer(max_time_ms: int = None):
+        start = time.time()
+        yield
+        duration_ms = (time.time() - start) * 1000
+        
+        if max_time_ms and duration_ms > max_time_ms:
+            pytest.fail(f"Test exceeded max time: {duration_ms:.0f}ms > {max_time_ms}ms")
+    
+    return timer

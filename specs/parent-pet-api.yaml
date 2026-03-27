@@ -1,0 +1,463 @@
+openapi: 3.0.3
+info:
+  title: Parent-Pet Management API
+  description: API for managing parents and pets with vaccination tracking
+  version: 1.0.0
+  contact:
+    name: API Support
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Parents
+    description: Parent management endpoints
+  - name: Pets
+    description: Pet management and vaccination tracking
+
+paths:
+  /api/v1/parents/{id}:
+    get:
+      tags:
+        - Parents
+      summary: Get parent by ID
+      description: Retrieve details of a specific parent by ID
+      operationId: getParentById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Parent ID
+          schema:
+            type: integer
+            example: 1
+      responses:
+        '200':
+          description: Parent retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Parent retrieved successfully"
+                  data:
+                    $ref: '#/components/schemas/Parent'
+        '404':
+          description: Parent not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/parents:
+    post:
+      tags:
+        - Parents
+      summary: Create new parent
+      description: Create a new parent record
+      operationId: createParent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentCreate'
+            examples:
+              validParent:
+                summary: Valid parent data
+                value:
+                  first_name: "John"
+                  last_name: "Doe"
+                  email: "john@example.com"
+                  phone: "5550100123"
+              fullParent:
+                summary: Parent with all fields
+                value:
+                  first_name: "John"
+                  last_name: "Doe"
+                  email: "john@example.com"
+                  phone: "5550100123"
+                  address: "123 Main St"
+                  city: "Austin"
+                  state: "TX"
+                  zip_code: "78701"
+                  is_active: true
+                  emergency_contact: "Jane Doe"
+                  emergency_phone: "5550100999"
+                  notes: ["Emergency contact is spouse"]
+      responses:
+        '201':
+          description: Parent created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Parent created successfully"
+                  data:
+                    $ref: '#/components/schemas/Parent'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/pets/overdue-vaccinations:
+    get:
+      tags:
+        - Pets
+      summary: Get pets with overdue vaccinations
+      description: Retrieve pets that have at least one vaccination with next_due earlier than today
+      operationId: getPetsWithOverdueVaccinations
+      responses:
+        '200':
+          description: Pets with overdue vaccinations retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Pets with overdue vaccinations retrieved"
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Pet'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    Parent:
+      type: object
+      required:
+        - id
+        - first_name
+        - last_name
+        - email
+        - phone
+      properties:
+        id:
+          type: integer
+          example: 1
+        first_name:
+          type: string
+          maxLength: 100
+          example: "John"
+        last_name:
+          type: string
+          maxLength: 100
+          example: "Doe"
+        full_name:
+          type: string
+          example: "John Doe"
+          readOnly: true
+        email:
+          type: string
+          format: email
+          example: "john@example.com"
+        phone:
+          type: string
+          minLength: 10
+          example: "5550100123"
+        address:
+          type: string
+          nullable: true
+          example: "123 Main St"
+        city:
+          type: string
+          nullable: true
+          example: "Austin"
+        state:
+          type: string
+          nullable: true
+          example: "TX"
+        zip_code:
+          type: string
+          nullable: true
+          pattern: '^\d{5}(-\d{4})?$'
+          example: "78701"
+        is_active:
+          type: boolean
+          example: true
+        emergency_contact:
+          type: string
+          nullable: true
+          example: "Jane Doe"
+        emergency_phone:
+          type: string
+          nullable: true
+          example: "5550100999"
+        notes:
+          type: array
+          items:
+            type: string
+          example: []
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-02-04 12:20:44"
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-02-04 12:20:44"
+          readOnly: true
+
+    ParentCreate:
+      type: object
+      required:
+        - first_name
+        - last_name
+        - email
+        - phone
+      properties:
+        first_name:
+          type: string
+          maxLength: 100
+          example: "John"
+        last_name:
+          type: string
+          maxLength: 100
+          example: "Doe"
+        email:
+          type: string
+          format: email
+          example: "john@example.com"
+        phone:
+          type: string
+          minLength: 10
+          example: "5550100123"
+        address:
+          type: string
+          example: "123 Main St"
+        city:
+          type: string
+          example: "Austin"
+        state:
+          type: string
+          example: "TX"
+        zip_code:
+          type: string
+          pattern: '^\d{5}(-\d{4})?$'
+          example: "78701"
+        is_active:
+          type: boolean
+          example: true
+        emergency_contact:
+          type: string
+          example: "Jane Doe"
+        emergency_phone:
+          type: string
+          example: "5550100999"
+        notes:
+          type: array
+          items:
+            type: string
+          example: []
+
+    Pet:
+      type: object
+      required:
+        - id
+        - parent_id
+        - name
+        - species
+      properties:
+        id:
+          type: integer
+          example: 1
+        parent_id:
+          type: integer
+          example: 101
+        name:
+          type: string
+          example: "Buddy"
+        species:
+          type: string
+          enum: [dog, cat, bird, reptile, other]
+          example: "dog"
+        species_label:
+          type: string
+          example: "Dog"
+          readOnly: true
+        breed:
+          type: string
+          nullable: true
+          example: "Labrador"
+        color:
+          type: string
+          nullable: true
+          example: "yellow"
+        weight:
+          type: number
+          format: float
+          nullable: true
+          example: 30.5
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+          example: "2020-01-15"
+        age_years:
+          type: integer
+          nullable: true
+          example: 6
+          readOnly: true
+        gender:
+          type: string
+          enum: [male, female, unknown]
+          example: "male"
+        is_neutered:
+          type: boolean
+          example: true
+        vaccinations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vaccination'
+        medications:
+          type: array
+          items:
+            type: string
+          example: []
+        allergies:
+          type: array
+          items:
+            type: string
+          example: ["chicken"]
+        medical_notes:
+          type: array
+          items:
+            type: string
+          example: []
+        feeding_instructions:
+          type: string
+          nullable: true
+          example: "Twice daily"
+        behavior_notes:
+          type: string
+          nullable: true
+          example: "Friendly"
+        is_active:
+          type: boolean
+          example: true
+        microchip_id:
+          type: string
+          nullable: true
+          example: "123456789"
+        created_at:
+          type: string
+          format: date-time
+          example: "2020-01-15 10:00:00"
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-02-01 12:00:00"
+          readOnly: true
+
+    Vaccination:
+      type: object
+      required:
+        - name
+        - date
+      properties:
+        name:
+          type: string
+          example: "Rabies"
+        date:
+          type: string
+          format: date
+          example: "2024-01-15"
+        next_due:
+          type: string
+          format: date
+          nullable: true
+          example: "2025-01-15"
+        veterinarian:
+          type: string
+          nullable: true
+          example: "Dr. Smith"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Error message"
+        status:
+          type: integer
+          example: 500
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Validation failed"
+        status:
+          type: integer
+          example: 422
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            email: "Email is required"
+            phone: "Phone must be at least 10 digits"

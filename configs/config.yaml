@@ -1,0 +1,67 @@
+agents:
+  root:
+    name: "Root Orchestrator Agent"
+    description: "Manages all sub-agents and coordinates the test automation workflow"
+    
+  validation:
+    name: "Validation Agent"
+    description: "Validates OpenAPI spec contracts against Swagger API endpoints"
+    check_paths: true
+    check_payloads: true
+    check_error_codes: true
+    
+  test_case_creation:
+    name: "Test Case Creation Agent"
+    description: "Creates Cucumber test cases from validated API specs"
+    scenarios_per_endpoint: 5
+    include_positive_cases: true
+    include_negative_cases: true
+    include_edge_cases: true
+    
+  test_case_reviewer:
+    name: "Test Case Reviewer Agent"
+    description: "Reviews test cases for completeness and quality"
+    check_positive_scenarios: true
+    check_negative_scenarios: true
+    check_edge_cases: true
+    check_data_validation: true
+    
+  test_script_generation:
+    name: "Test Script Generation Agent"
+    description: "Generates executable test scripts from Cucumber scenarios"
+    framework: "pytest-bdd"
+    language: "python"
+    
+  test_script_reviewer:
+    name: "Test Script Reviewer Agent"
+    description: "Reviews test scripts against API endpoints"
+    check_api_calls: true
+    check_assertions: true
+    check_error_handling: true
+    
+  test_execution:
+    name: "Test Execution and Report Generation Agent"
+    description: "Executes tests in dependency order and generates reports"
+    parallel_execution: false
+    generate_allure_report: true
+    generate_html_report: true
+    generate_json_report: true
+
+execution:
+  respect_dependencies: true
+  fail_fast: false
+  retry_failed: true
+  max_retries: 2
+
+self_healing:
+  enabled: true
+  max_retries: 3          # how many times the pipeline may re-run a stage to fix failures
+
+reporting:
+  formats:
+    - allure
+    - html
+    - json
+  include_screenshots: true
+  include_logs: true
+  include_coverage: true

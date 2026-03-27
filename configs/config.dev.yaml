@@ -1,0 +1,77 @@
+# Development Environment Configuration
+
+environment:
+  name: "development"
+  
+api:
+  # Single source of truth for URLs — do NOT duplicate these in .env
+  # Override at runtime with --base-url CLI flag or BASE_URL env var only if absolutely needed
+  base_url: "http://localhost:8000"
+  swagger_url: "http://localhost:8000/api/docs/openapi.yaml"
+  timeout: 30
+  retry_attempts: 3
+  retry_delay: 2
+  verify_ssl: false
+  spec_path: "./specs/parent-pet-api.yaml"
+
+agents:
+  validation_agent:
+    enable_ai_validation: true
+    strict_mode: false
+    skip_on_failure: false
+  
+  test_case_creation_agent:
+    scenarios_per_endpoint: 5
+    include_edge_cases: true
+    include_security_tests: false  # Skip in dev
+  
+  test_case_reviewer_agent:
+    quality_threshold: 6.0  # Lower threshold for dev
+    auto_approve: true
+  
+  test_script_generation_agent:
+    include_type_hints: true
+    generate_fixtures: true
+  
+  test_execution_agent:
+    parallel_execution: false
+    fail_fast: false
+    capture_screenshots: false
+
+reporting:
+  formats:
+    - html
+    - json
+    - markdown
+  output_dir: "generated/reports/dev"
+  generate_junit_xml: true
+  generate_csv: true
+
+logging:
+  level: "DEBUG"
+  console_level: "INFO"
+  file_level: "DEBUG"
+  log_file: "logs/dev/testagent.log"
+  correlation_id: true
+
+openai:
+  # api_key is NOT stored here — set OPENAI_API_KEY in your .env file (local) or CI/CD secrets (pipeline)
+  model: "gpt-3.5-turbo"  # Cheaper model for dev
+  temperature: 0.7
+  max_tokens: 2000
+  timeout: 60
+
+self_healing:
+  enabled: true
+  max_retries: 3          # dev: allow up to 3 self-heal attempts
+
+test_execution:
+  markers:
+    default: ["smoke", "P0"]  # Run smoke tests by default in dev
+  max_workers: 2
+  timeout_per_test: 30
+  
+test_data:
+  data_dir: "test_data/dev"
+  cleanup_after_run: true
+  seed_data: true

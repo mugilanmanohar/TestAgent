@@ -1,0 +1,46 @@
+*.pyc
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment variables
+.env
+
+# Test outputs
+.pytest_cache/
+.benchmarks/
+.coverage
+htmlcov/
+*.log
+
+# Generated files
+generated/
+tests/test_*.py
+tests/conftest.py
+reports/
+output/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Distribution
+dist/
+build/
+*.egg-info/

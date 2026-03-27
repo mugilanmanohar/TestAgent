@@ -1,0 +1,77 @@
+# Staging Environment Configuration
+
+environment:
+  name: "staging"
+  
+api:
+  # Single source of truth for URLs — do NOT duplicate these in .env
+  # Override at runtime with --base-url CLI flag or BASE_URL env var only if absolutely needed
+  base_url: "https://staging-api.example.com"
+  swagger_url: "https://staging-api.example.com/swagger.json"
+  timeout: 60
+  retry_attempts: 3
+  retry_delay: 5
+  verify_ssl: true
+
+agents:
+  validation_agent:
+    enable_ai_validation: true
+    strict_mode: true
+    skip_on_failure: false
+  
+  test_case_creation_agent:
+    scenarios_per_endpoint: 8
+    include_edge_cases: true
+    include_security_tests: true
+  
+  test_case_reviewer_agent:
+    quality_threshold: 7.5
+    auto_approve: false  # Require manual review
+  
+  test_script_generation_agent:
+    include_type_hints: true
+    generate_fixtures: true
+  
+  test_execution_agent:
+    parallel_execution: true
+    fail_fast: false
+    capture_screenshots: true
+
+reporting:
+  formats:
+    - html
+    - json
+    - markdown
+    - junit
+    - csv
+  output_dir: "generated/reports/staging"
+  generate_junit_xml: true
+  generate_csv: true
+
+logging:
+  level: "INFO"
+  console_level: "INFO"
+  file_level: "DEBUG"
+  log_file: "logs/staging/testagent.log"
+  correlation_id: true
+
+openai:
+  model: "gpt-4-turbo-preview"
+  temperature: 0.5
+  max_tokens: 3000
+  timeout: 90
+
+self_healing:
+  enabled: true
+  max_retries: 2          # staging: 2 self-heal attempts (more conservative)
+
+test_execution:
+  markers:
+    default: ["regression", "P0", "P1"]  # Run regression in staging
+  max_workers: 4
+  timeout_per_test: 60
+  
+test_data:
+  data_dir: "test_data/staging"
+  cleanup_after_run: true
+  seed_data: true

@@ -1,0 +1,76 @@
+# Production Environment Configuration
+
+environment:
+  name: "production"
+  
+api:
+  # Single source of truth for URLs — do NOT duplicate these in .env
+  # Override at runtime with --base-url CLI flag or BASE_URL env var only if absolutely needed
+  base_url: "https://api.example.com"
+  swagger_url: "https://api.example.com/swagger.json"
+  timeout: 120
+  retry_attempts: 5
+  retry_delay: 10
+  verify_ssl: true
+
+agents:
+  validation_agent:
+    enable_ai_validation: false  # Use hardcoded validation only in prod
+    strict_mode: true
+    skip_on_failure: true  # Don't block on validation failures
+  
+  test_case_creation_agent:
+    scenarios_per_endpoint: 10
+    include_edge_cases: true
+    include_security_tests: true
+  
+  test_case_reviewer_agent:
+    quality_threshold: 8.5  # High quality bar for prod
+    auto_approve: false
+  
+  test_script_generation_agent:
+    include_type_hints: true
+    generate_fixtures: true
+  
+  test_execution_agent:
+    parallel_execution: true
+    fail_fast: false
+    capture_screenshots: true
+
+reporting:
+  formats:
+    - html
+    - json
+    - junit
+    - csv
+  output_dir: "generated/reports/prod"
+  generate_junit_xml: true
+  generate_csv: true
+
+logging:
+  level: "WARNING"  # Less verbose in prod
+  console_level: "WARNING"
+  file_level: "INFO"
+  log_file: "logs/prod/testagent.log"
+  correlation_id: true
+
+openai:
+  model: "gpt-4-turbo-preview"
+  temperature: 0.3  # More deterministic in prod
+  max_tokens: 4000
+  timeout: 120
+
+self_healing:
+  enabled: false          # prod: disable self-healing — fail fast, alert humans instead
+  max_retries: 1
+
+test_execution:
+  markers:
+    default: ["smoke", "P0"]  # Only smoke tests in prod
+  max_workers: 8
+  timeout_per_test: 120
+  
+test_data:
+  data_dir: "test_data/prod"
+  cleanup_after_run: true
+  seed_data: false  # Don't seed data in prod
